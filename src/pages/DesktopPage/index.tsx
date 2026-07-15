@@ -946,7 +946,7 @@ export const DesktopPage = () => {
                     animate={{ x: -activeIndex * metrics.pageViewportWidth }}
                     className="flex h-full items-start"
                     transition={{
-                      duration: 1,
+                      duration: 0.7,
                       ease: [0.32, 0.72, 0, 1],
                     }}
                     style={{
