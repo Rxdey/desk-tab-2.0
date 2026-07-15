@@ -13,7 +13,10 @@ import {
 } from 'react'
 
 import { searchSuggestionService } from '@/services/search/search-suggestion.service'
-import { useDesktopProfileStore } from '@/store/modules/desktop-profile.store'
+import {
+  flushDesktopProfilePersistence,
+  useDesktopProfileStore,
+} from '@/store/modules/desktop-profile.store'
 import type { DesktopSearchBarConfig, SearchEngineItem } from '@/types/desktop'
 import { cn } from '@/utils'
 
@@ -309,7 +312,13 @@ const SearchBarView = ({ config, onOpenEngineManager }: SearchBarProps) => {
 
       closeEnginePanel()
       closeSuggestPanel()
-      window.location.assign(targetUrl)
+      void flushDesktopProfilePersistence().then((success) => {
+        if (!success) {
+          console.error('桌面数据尚未保存，已取消搜索跳转', targetUrl)
+          return
+        }
+        window.location.assign(targetUrl)
+      })
     },
     [closeEnginePanel, closeSuggestPanel, currentEngine],
   )

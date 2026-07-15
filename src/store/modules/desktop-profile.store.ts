@@ -15,6 +15,7 @@ import {
 } from '@/constants/desktop'
 import { assetsRepository } from '@/data/repositories/assets.repository'
 import { desktopRepository } from '@/data/repositories/desktop.repository'
+import { notifyDesktopProfileUpdated } from '@/services/profile/profile-updates'
 import {
   calculateResizeShortcutPlan,
   calculateSwapPlan,
@@ -408,6 +409,53 @@ let hasHydratedProfile = false
 let suppressNextPersist = false
 let persistTimer: ReturnType<typeof setTimeout> | null = null
 let hydrateProfilePromise: Promise<boolean> | null = null
+let pendingProfile: DesktopProfile | null = null
+let persistedProfileBaseline: DesktopProfile | null = null
+let persistInFlight: Promise<boolean> | null = null
+
+/** 串行写入最新 Profile，并在数据库已变化时采用仓储层的三方合并结果。 */
+const persistPendingProfile = async (): Promise<boolean> => {
+  if (persistInFlight) {
+    const success = await persistInFlight
+    return success && pendingProfile ? persistPendingProfile() : success
+  }
+  const profile = pendingProfile
+  if (!profile) return true
+  pendingProfile = null
+
+  persistInFlight = desktopRepository
+    .saveProfile(profile, persistedProfileBaseline)
+    .then((result) => {
+      if (!result.success) {
+        console.error('自动保存桌面档案失败', result.error)
+        pendingProfile ??= profile
+        return false
+      }
+
+      persistedProfileBaseline = result.data
+      if (!pendingProfile && useDesktopProfileStore.getState().profile === profile) {
+        suppressNextPersist = true
+        useDesktopProfileStore.setState({ profile: result.data })
+      }
+      notifyDesktopProfileUpdated()
+      return true
+    })
+    .finally(() => {
+      persistInFlight = null
+    })
+
+  const success = await persistInFlight
+  return success && pendingProfile ? persistPendingProfile() : success
+}
+
+/** 立即刷新尚未写入 IndexedDB 的 Profile，页面跳转和跨页面提交前使用。 */
+export const flushDesktopProfilePersistence = async () => {
+  if (persistTimer) {
+    clearTimeout(persistTimer)
+    persistTimer = null
+  }
+  return persistPendingProfile()
+}
 
 export const useDesktopProfileStore = create<DesktopProfileStore>((set, get) => ({
   profile: createDefaultProfile(),
@@ -424,11 +472,14 @@ export const useDesktopProfileStore = create<DesktopProfileStore>((set, get) => 
       }
 
       if (result.data) {
+        const normalizedProfile = normalizePersistedProfile(result.data)
+        persistedProfileBaseline = normalizedProfile
         set({
-          profile: normalizePersistedProfile(result.data),
+          profile: normalizedProfile,
           isHydrated: true,
         })
       } else {
+        persistedProfileBaseline = null
         set({ isHydrated: true })
       }
 
@@ -439,6 +490,14 @@ export const useDesktopProfileStore = create<DesktopProfileStore>((set, get) => 
     return hydrateProfilePromise
   },
   clearAllPersistedData: async () => {
+    if (persistTimer) {
+      clearTimeout(persistTimer)
+      persistTimer = null
+    }
+    pendingProfile = null
+    if (persistInFlight) await persistInFlight
+    pendingProfile = null
+
     const result = await desktopRepository.clearAllData()
     if (!result.success) {
       console.error('清空持久化数据失败', result.error)
@@ -449,6 +508,8 @@ export const useDesktopProfileStore = create<DesktopProfileStore>((set, get) => 
       clearTimeout(persistTimer)
       persistTimer = null
     }
+    pendingProfile = null
+    persistedProfileBaseline = null
 
     suppressNextPersist = true
     set({
@@ -456,9 +517,17 @@ export const useDesktopProfileStore = create<DesktopProfileStore>((set, get) => 
       isHydrated: true,
     })
     hasHydratedProfile = true
+    notifyDesktopProfileUpdated(undefined, 'clear')
     return true
   },
   cleanupUnusedAssets: async () => {
+    const flushed = await flushDesktopProfilePersistence()
+    if (!flushed) {
+      return {
+        success: false,
+        error: '桌面数据尚未保存，已取消资源清理',
+      }
+    }
     const result = await assetsRepository.removeUnusedAssets(
       new Set(collectProfileAssetReferences(get().profile).keys()),
     )
@@ -481,6 +550,8 @@ export const useDesktopProfileStore = create<DesktopProfileStore>((set, get) => 
       clearTimeout(persistTimer)
       persistTimer = null
     }
+    pendingProfile = null
+    persistedProfileBaseline = profile
     suppressNextPersist = true
     set({ profile, isHydrated: true })
     hasHydratedProfile = true
@@ -3624,11 +3695,9 @@ useDesktopProfileStore.subscribe((state, previousState) => {
   }
 
   const nextProfile = state.profile
+  pendingProfile = nextProfile
   persistTimer = setTimeout(() => {
-    void desktopRepository.saveProfile(nextProfile).then((result) => {
-      if (!result.success) {
-        console.error('自动保存桌面档案失败', result.error)
-      }
-    })
+    persistTimer = null
+    void persistPendingProfile()
   }, 250)
 })

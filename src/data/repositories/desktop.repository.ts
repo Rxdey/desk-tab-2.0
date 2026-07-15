@@ -1,4 +1,5 @@
 import { deskTabDb } from '@/data/local/db'
+import { mergeDesktopProfiles } from '@/lib/desktop-core/profile-merge'
 import type { DesktopProfile } from '@/types/desktop'
 
 export type RepositoryResult<T> =
@@ -23,13 +24,31 @@ export const desktopRepository = {
     }
   },
 
-  async saveProfile(profile: DesktopProfile): Promise<RepositoryResult<DesktopProfile>> {
+  async saveProfile(
+    profile: DesktopProfile,
+    baseProfile?: DesktopProfile | null,
+  ): Promise<RepositoryResult<DesktopProfile>> {
     try {
-      const nextProfile = {
-        ...profile,
-        updatedAt: Date.now(),
-      }
-      await deskTabDb.profiles.put(nextProfile)
+      const nextProfile = await deskTabDb.transaction(
+        'rw',
+        deskTabDb.profiles,
+        async () => {
+          const persisted = await deskTabDb.profiles.get(profile.id)
+          const merged =
+            persisted &&
+            baseProfile &&
+            persisted.updatedAt !== baseProfile.updatedAt
+              ? mergeDesktopProfiles(baseProfile, profile, persisted)
+              : profile
+          const nextUpdatedAt = Math.max(
+            Date.now(),
+            (persisted?.updatedAt ?? 0) + 1,
+          )
+          const next = { ...merged, updatedAt: nextUpdatedAt }
+          await deskTabDb.profiles.put(next)
+          return next
+        },
+      )
       return { success: true, data: nextProfile }
     } catch (error) {
       console.error('保存桌面档案失败', error)

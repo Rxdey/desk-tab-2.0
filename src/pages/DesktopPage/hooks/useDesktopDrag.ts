@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -309,6 +310,8 @@ export const useDesktopDrag = ({
   const latestPointerEventRef = useRef<PointerEvent | null>(null)
   const dragCreatedPanelIdRef = useRef<string | null>(null)
   const hasPreparedDragRef = useRef(false)
+  const activePanelIdRef = useRef(activePanelId)
+  activePanelIdRef.current = activePanelId
   const suppressClickUntilRef = useRef(0)
   const [dragState, setDragState] = useState<DesktopDragState>({
     isDragging: false,
@@ -1708,6 +1711,19 @@ export const useDesktopDrag = ({
     },
     [panels, setActivePanelId, updateDragState],
   )
+
+  useEffect(() => () => {
+    clearDragTimers()
+    clearDragPlanCaches()
+    candidateRef.current = null
+    latestPointerEventRef.current = null
+    gridElementMapRef.current.clear()
+    if (hasPreparedDragRef.current) {
+      cleanupEmptyPanels(activePanelIdRef.current)
+      hasPreparedDragRef.current = false
+      dragCreatedPanelIdRef.current = null
+    }
+  }, [cleanupEmptyPanels, clearDragPlanCaches, clearDragTimers])
 
   return {
     dragState,

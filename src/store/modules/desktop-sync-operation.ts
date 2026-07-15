@@ -1,7 +1,7 @@
 import { assetsRepository } from '@/data/repositories/assets.repository'
 import { desktopRepository } from '@/data/repositories/desktop.repository'
 import { syncRepository } from '@/data/repositories/sync.repository'
-import { collectProfileAssetReferences } from '@/lib/backup-core'
+import { notifyDesktopProfileUpdated } from '@/services/profile/profile-updates'
 import {
   hasSyncSessionChanged,
   preserveConcurrentDirtyState,
@@ -24,6 +24,7 @@ import {
 } from '@/services/sync'
 import { useBackendServiceStore } from '@/store/modules/backend-service.store'
 import { useDesktopProfileStore } from '@/store/modules/desktop-profile.store'
+import { scheduleUnusedAssetCleanup } from '@/store/modules/desktop-profile-assets'
 import type { DesktopProfile } from '@/types/desktop'
 
 export type SyncChannelOperation = (
@@ -96,8 +97,6 @@ export const runSyncChannelOperation = async ({
       const changedDuringSync = hasSyncSessionChanged(
         changeVersionAtStart,
         getChangeVersion(),
-        profileAtStart,
-        useDesktopProfileStore.getState().profile,
       )
       if (changedDuringSync) {
         await assetsRepository.removeAssets(outcome.stagedAssetIds ?? [])
@@ -111,8 +110,6 @@ export const runSyncChannelOperation = async ({
       const changedWhileSaving = hasSyncSessionChanged(
         changeVersionAtStart,
         getChangeVersion(),
-        profileAtStart,
-        useDesktopProfileStore.getState().profile,
       )
       if (changedWhileSaving) {
         const restoreResult = await desktopRepository.saveProfile(
@@ -125,14 +122,9 @@ export const runSyncChannelOperation = async ({
         throw new LocalSyncConflictError()
       }
       await runWithoutSyncDirtyTracking(async () => {
-        useDesktopProfileStore.getState().adoptImportedProfile(outcome.profile!)
+        useDesktopProfileStore.getState().adoptImportedProfile(saveResult.data)
       })
-      const cleanupResult = await assetsRepository.removeUnusedAssets(
-        new Set(collectProfileAssetReferences(outcome.profile).keys()),
-      )
-      if (!cleanupResult.success) {
-        console.error('同步拉取后清理无用资源失败', cleanupResult.error)
-      }
+      scheduleUnusedAssetCleanup()
     }
 
     const finalChannel = preserveConcurrentDirtyState(
@@ -149,6 +141,7 @@ export const runSyncChannelOperation = async ({
       channels: { ...latestState.channels, [channel]: finalChannel },
       logs: [log, ...latestState.logs].slice(0, 100),
     })
+    if (outcome.profile) notifyDesktopProfileUpdated()
     if (!channelResult.success) {
       return { success: false, error: `同步已完成，但${channelResult.error}` }
     }

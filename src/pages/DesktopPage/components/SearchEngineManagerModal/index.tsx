@@ -454,22 +454,13 @@ export const SearchEngineManagerModal = ({
     await assetsRepository.removeAsset(localKey)
   }
 
-  const handleDeleteEngine = async (engine: SearchEngineItem) => {
+  const handleDeleteEngine = (engine: SearchEngineItem) => {
     if (engine.readonly) return
-    const success = removeSearchEngine(engine.id)
-    if (success && engine.icon.source === 'upload') {
-      await removeLocalAsset(engine.icon.localKey)
-    }
+    removeSearchEngine(engine.id)
   }
 
-  const handleResetEngines = async () => {
-    const customLocalKeys = profile.searchEngines
-      .filter((engine) => !engine.readonly && engine.icon.source === 'upload')
-      .map((engine) => engine.icon.localKey)
-      .filter((localKey): localKey is string => !!localKey)
-
+  const handleResetEngines = () => {
     resetSearchEngines()
-    await Promise.all(customLocalKeys.map(removeLocalAsset))
   }
 
   const saveDraft = async () => {
@@ -560,10 +551,6 @@ export const SearchEngineManagerModal = ({
       }
       setError(editingEngine ? '保存失败' : '添加失败')
       return
-    }
-
-    if (oldLocalKey && oldLocalKey !== nextLocalKey) {
-      await removeLocalAsset(oldLocalKey)
     }
 
     setPage('list')

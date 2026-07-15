@@ -18,7 +18,10 @@ import {
   loadChromeFavicon,
   queryActiveTab,
 } from '@/extension/popup-api'
-import { notifyDesktopProfileUpdated } from '@/extension/profile-updates'
+import {
+  notifyDesktopProfileUpdated,
+  requestDesktopProfileFlush,
+} from '@/services/profile/profile-updates'
 import {
   DEFAULT_SHORTCUT_ICON_BACKGROUND,
   DEFAULT_SHORTCUT_ICON_PADDING,
@@ -244,6 +247,7 @@ export const QuickAddPopup = () => {
       }
     }
 
+    await requestDesktopProfileFlush()
     const result = await quickAddShortcut({
       title: draft.title,
       href: draft.href,
@@ -271,7 +275,7 @@ export const QuickAddPopup = () => {
       return
     }
 
-    notifyDesktopProfileUpdated(result.panelId)
+    notifyDesktopProfileUpdated(result.panelId, 'quick-add')
     setSuccessMessage(
       result.createdPanel
         ? `已添加并创建 ${result.panelName}`

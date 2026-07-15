@@ -1,4 +1,5 @@
 import type { ShortcutItem } from '@/types/desktop'
+import { flushDesktopProfilePersistence } from '@/store/modules/desktop-profile.store'
 
 export type ShortcutOpenTarget = 'current' | 'new-tab'
 
@@ -51,14 +52,21 @@ export const openShortcut = (
   try {
     const url = new URL(shortcut.href)
     const href = url.toString()
-    if (url.protocol === 'chrome:' && openChromeInternalUrl(href, target)) {
+    if (target === 'new-tab' && url.protocol === 'chrome:' && openChromeInternalUrl(href, target)) {
       return true
     }
 
     if (target === 'new-tab') {
       window.open(href, '_blank', 'noopener,noreferrer')
     } else {
-      window.location.assign(href)
+      void flushDesktopProfilePersistence().then((success) => {
+        if (!success) {
+          console.error('桌面数据尚未保存，已取消当前页导航', href)
+          return
+        }
+        if (url.protocol === 'chrome:' && openChromeInternalUrl(href, target)) return
+        window.location.assign(href)
+      })
     }
     return true
   } catch (error) {

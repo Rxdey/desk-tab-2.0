@@ -11,6 +11,10 @@ import {
 import { motion } from 'framer-motion'
 
 import { DEFAULT_PANEL_ID } from '@/constants/desktop'
+import {
+  notifyDesktopProfileUpdated,
+  requestDesktopProfileFlush,
+} from '@/services/profile/profile-updates'
 import { getVisiblePositionMap, isPositionVisible } from '@/lib/desktop-core'
 import { runWithoutSyncDirtyTracking } from '@/services/sync'
 import { useDesktopInteractionStore } from '@/store/modules/desktop-interaction.store'
@@ -56,6 +60,7 @@ import {
 } from './hooks/useDesktopDrag'
 import { useDesktopContextMenus } from './hooks/useDesktopContextMenus'
 import { useSquareGridMetrics } from './hooks/useSquareGridMetrics'
+import { useWallpaperRotation } from './hooks/useWallpaperRotation'
 
 const NATIVE_CONTEXT_MENU_SELECTOR = [
   'input',
@@ -126,6 +131,9 @@ export const DesktopPage = () => {
   )
   const resetWallpaperDefaults = useDesktopProfileStore(
     (state) => state.resetWallpaperDefaults,
+  )
+  const setActiveWallpaper = useDesktopProfileStore(
+    (state) => state.setActiveWallpaper,
   )
   const updateIconStyleConfig = useDesktopProfileStore(
     (state) => state.updateIconStyleConfig,
@@ -233,6 +241,7 @@ export const DesktopPage = () => {
   const resetInteraction = useDesktopInteractionStore(
     (state) => state.resetInteraction,
   )
+  useWallpaperRotation(profile.wallpaper, setActiveWallpaper)
   const immersiveMode = profile.display.immersiveMode
   const activeIndex = Math.max(
     0,
@@ -526,6 +535,7 @@ export const DesktopPage = () => {
   const handleProfileImported = useCallback(
     (nextProfile: DesktopProfile) => {
       adoptImportedProfile(nextProfile)
+      notifyDesktopProfileUpdated()
       setActivePanelId(nextProfile.panels[0]?.id ?? DEFAULT_PANEL_ID)
       closeFolder()
       exitHomeEditMode()
@@ -863,6 +873,7 @@ export const DesktopPage = () => {
   )
 
   const handleClearAllPersistedData = async () => {
+    await requestDesktopProfileFlush()
     const success = await runWithoutSyncDirtyTracking(clearAllPersistedData)
     if (!success) return false
 

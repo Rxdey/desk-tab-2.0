@@ -137,7 +137,14 @@ export const createDesktopBackupData = (profile: DesktopProfile): DesktopBackupD
   display: { ...profile.display },
   iconStyle: { ...profile.iconStyle },
   panels: profile.panels
-    .filter((panel) => !panel.id.startsWith(DRAG_SCRATCH_PANEL_PREFIX))
+    // 拖拽临时页放入项目后会成为正式桌面，但仍保留 scratch ID。
+    // 因此只能排除真正为空的临时页，不能仅按 ID 前缀过滤。
+    .filter(
+      (panel) =>
+        !panel.id.startsWith(DRAG_SCRATCH_PANEL_PREFIX) ||
+        panel.items.length > 0 ||
+        Object.keys(panel.positions).length > 0,
+    )
     .map((panel) => ({
       ...panel,
       items: panel.items.map((item) => rewriteDesktopItemAssets(item, new Map())),

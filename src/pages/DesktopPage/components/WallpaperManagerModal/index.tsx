@@ -1091,7 +1091,12 @@ const PlaylistPage = ({
           onSelect={setActiveWallpaper}
           onOpenSort={() => setSortOpen(true)}
           onSwitchMode={setWallpaperPlaylistSwitchMode}
-          onToggleMode={(enabled) => setWallpaperMode(enabled ? 'playlist' : 'single')}
+          onToggleMode={(enabled) => {
+            if (enabled && playlist.switchMode === 'manual') {
+              setWallpaperPlaylistSwitchMode('interval')
+            }
+            setWallpaperMode(enabled ? 'playlist' : 'single')
+          }}
           switchMode={playlist.switchMode}
           wallpaper={profile.wallpaper}
         />

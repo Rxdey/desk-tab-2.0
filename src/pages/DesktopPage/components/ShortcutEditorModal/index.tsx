@@ -555,10 +555,6 @@ export const ShortcutEditorModal = ({
       return
     }
 
-    if (oldLocalKey && oldLocalKey !== newLocalKey) {
-      await assetsRepository.removeAsset(oldLocalKey)
-    }
-
     if (continueEditing && target.mode === 'create') {
       clearPendingUpload()
       clearCropperSourceUrl()
@@ -633,9 +629,6 @@ export const ShortcutEditorModal = ({
       }
     }
 
-    if (editingLocalKey && editingLocalKey !== localKey) {
-      await assetsRepository.removeAsset(editingLocalKey)
-    }
     return { success: true, data: true }
   }
 

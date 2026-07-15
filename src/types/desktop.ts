@@ -230,9 +230,9 @@ export type DesktopWallpaperItem =
 export type DesktopWallpaperStrategy = {
   /** 当前生效壁纸 ID。 */
   activeId: string | null
-  /** 播放模式，当前阶段只使用 single。 */
+  /** 播放模式。 */
   mode: 'single' | 'playlist'
-  /** 播放列表配置，后续接入。 */
+  /** 播放列表配置。 */
   playlist?: {
     /** 播放列表壁纸 ID。 */
     ids: string[]
