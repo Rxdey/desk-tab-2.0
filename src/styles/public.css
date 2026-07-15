@@ -1,0 +1,48 @@
+@font-face {
+  font-family: 'tshuz_pagefont';
+  src: url('../assets/fonts/2.woff') format('woff');
+}
+
+
+.alpha-bg {
+  background-size: 20px 20px;
+  background-position:
+    0 0,
+    10px 10px;
+  background-image:
+    linear-gradient(45deg, #eee 25%, transparent 0, transparent 75%, #eee 0, #eee),
+    linear-gradient(45deg, #eee 25%, #fff 0, #fff 75%, #eee 0, #eee);
+}
+
+* {
+  scrollbar-width: thin;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.search-suggestion-scroll {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.search-suggestion-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+body {
+  font-family: 'tshuz_pagefont',
+    system-ui,
+    -apple-system,
+    SourceHanSansCN,
+    SourceHanSansCN;
+  -webkit-tap-highlight-color: transparent;
+}

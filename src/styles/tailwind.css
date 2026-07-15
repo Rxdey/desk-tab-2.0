@@ -1,0 +1,114 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+@plugin '@egoist/tailwindcss-icons' {
+  scale: 1.1;
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+:root {
+  --radius: 0.5rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0 / 68%);
+  --card-foreground: oklch(0.18 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0 0);
+  --primary: oklch(0.24 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.94 0.008 245);
+  --secondary-foreground: oklch(0.24 0 0);
+  --muted: oklch(0.94 0.008 245);
+  --muted-foreground: oklch(0.48 0.02 245);
+  --accent: oklch(0.9 0.045 190);
+  --accent-foreground: oklch(0.2 0.02 190);
+  --destructive: oklch(0.58 0.22 27);
+  --border: oklch(0.88 0.01 245);
+  --input: oklch(0.9 0.01 245);
+  --ring: oklch(0.62 0.06 190);
+}
+
+.dark {
+  --background: oklch(23.503% 0.00003 271.152);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.22 0.014 245 / 72%);
+  --card-foreground: oklch(0.96 0.006 245);
+  --popover: oklch(0.22 0.014 245);
+  --popover-foreground: oklch(0.96 0.006 245);
+  --primary: oklch(0.92 0.01 245);
+  --primary-foreground: oklch(0.2 0.014 245);
+  --secondary: oklch(0.28 0.016 245);
+  --secondary-foreground: oklch(0.95 0.006 245);
+  --muted: oklch(0.28 0.016 245);
+  --muted-foreground: oklch(0.72 0.02 245);
+  --accent: oklch(0.35 0.06 190);
+  --accent-foreground: oklch(0.95 0.02 190);
+  --destructive: oklch(0.7 0.19 22);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.64 0.08 190);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html,
+  body,
+  #root {
+    @apply h-full;
+  }
+
+  body {
+    @apply m-0 bg-background text-foreground antialiased;
+
+    font-size: 14px;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+}
+
+@layer utilities {
+  .desktop-wallpaper {
+    background:
+      linear-gradient(135deg, oklch(0.64 0.09 192 / 55%), transparent 36%),
+      linear-gradient(315deg, oklch(0.7 0.12 78 / 55%), transparent 38%),
+      linear-gradient(180deg, oklch(0.3 0.04 240), oklch(0.18 0.012 245));
+  }
+}
+
+.shadow-base {
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
+}
