@@ -884,7 +884,7 @@ export const DesktopPage = () => {
 
   return (
     <main
-      className="relative h-full overflow-hidden bg-zinc-950 text-white"
+      className="relative h-full overflow-hidden text-white"
       onWheel={immersiveMode ? undefined : handleWheelSwitch}
     >
       <motion.div
@@ -930,7 +930,11 @@ export const DesktopPage = () => {
             animate={{ opacity: 1, scale: 1 }}
             className="pointer-events-none absolute inset-0 z-10 origin-center"
             initial={{ opacity: 0, scale: 0.92 }}
-            transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+            transition={{
+              delay: 0.04,
+              duration: 0.26,
+              ease: [0.22, 1, 0.36, 1],
+            }}
           >
             <section
               className="pointer-events-auto absolute left-1/2 z-10 -translate-x-1/2"

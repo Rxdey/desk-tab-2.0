@@ -75,8 +75,6 @@ type SuggestPanelProps = {
   onPickAndSearch: (word: string) => void
   /** 只填充到输入框。 */
   onFillOnly: (word: string) => void
-  /** 鼠标悬停下标。 */
-  onHoverIndex: (index: number) => void
 }
 
 const normalizeOpenUrl = (value: string) => {
@@ -212,7 +210,6 @@ const SuggestPanel = ({
   activeIndex,
   onPickAndSearch,
   onFillOnly,
-  onHoverIndex,
 }: SuggestPanelProps) => {
   if (!show || items.length === 0) return null
 
@@ -224,7 +221,6 @@ const SuggestPanel = ({
     >
       <div
         className="search-suggestion-scroll max-h-70 overflow-y-auto p-2 no-scrollbar"
-        onMouseLeave={() => onHoverIndex(-1)}
       >
         {items.map((word, index) => (
           <div
@@ -233,7 +229,6 @@ const SuggestPanel = ({
               activeIndex === index && 'bg-background/30',
             )}
             key={`${word}-${index}`}
-            onMouseEnter={() => onHoverIndex(index)}
           >
             <button
               className="truncate text-left"
@@ -278,6 +273,11 @@ const SearchBarView = ({ config, onOpenEngineManager }: SearchBarProps) => {
   const [isComposing, setIsComposing] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const activeSuggestion =
+    activeSuggestIndex >= 0 && activeSuggestIndex < suggestions.length
+      ? suggestions[activeSuggestIndex]
+      : null
+  const displayedQuery = activeSuggestion ?? query
 
   const enabledEngines = useMemo(
     () => searchEngines.filter((engine) => engine.enabled),
@@ -325,9 +325,9 @@ const SearchBarView = ({ config, onOpenEngineManager }: SearchBarProps) => {
 
   const handleSubmit = useCallback(
     (keyword?: string) => {
-      runSearch(keyword ?? query)
+      runSearch(keyword ?? displayedQuery)
     },
-    [query, runSearch],
+    [displayedQuery, runSearch],
   )
 
   const handleFillOnly = useCallback((word: string) => {
@@ -383,14 +383,6 @@ const SearchBarView = ({ config, onOpenEngineManager }: SearchBarProps) => {
 
     if (event.key !== 'Enter') return
     event.preventDefault()
-    if (
-      suggestVisible &&
-      activeSuggestIndex >= 0 &&
-      activeSuggestIndex < suggestions.length
-    ) {
-      handleSubmit(suggestions[activeSuggestIndex])
-      return
-    }
     handleSubmit()
   }
 
@@ -418,6 +410,11 @@ const SearchBarView = ({ config, onOpenEngineManager }: SearchBarProps) => {
       return
     }
 
+    // 原始输入始终作为第一项立即展示，远程建议只负责补充后续内容。
+    setSuggestions([keyword])
+    setSuggestVisible(true)
+    setActiveSuggestIndex(-1)
+
     let cancelled = false
     const timer = window.setTimeout(() => {
       searchSuggestionService
@@ -425,17 +422,23 @@ const SearchBarView = ({ config, onOpenEngineManager }: SearchBarProps) => {
         .then((nextSuggestions) => {
           if (cancelled) return
           const filteredSuggestions = nextSuggestions
-            .filter((item) => item !== keyword)
-            .slice(0, 8)
-          setSuggestions(filteredSuggestions)
-          setSuggestVisible(filteredSuggestions.length > 0)
-          setActiveSuggestIndex(-1)
+            .map((item) => item.trim())
+            .filter((item) => item && item !== keyword)
+          const nextItems = Array.from(
+            new Set([keyword, ...filteredSuggestions]),
+          ).slice(0, 8)
+          setSuggestions(nextItems)
+          setSuggestVisible(true)
+          setActiveSuggestIndex((index) =>
+            index >= nextItems.length ? -1 : index,
+          )
         })
         .catch((error: unknown) => {
           console.error('获取搜索建议失败', error)
           if (!cancelled) {
-            setSuggestions([])
-            setSuggestVisible(false)
+            setSuggestions([keyword])
+            setSuggestVisible(true)
+            setActiveSuggestIndex((index) => (index === 0 ? 0 : -1))
           }
         })
     }, SUGGESTION_DEBOUNCE_MS)
@@ -445,6 +448,15 @@ const SearchBarView = ({ config, onOpenEngineManager }: SearchBarProps) => {
       window.clearTimeout(timer)
     }
   }, [focused, query, showEnginePanel])
+
+  useEffect(() => {
+    if (activeSuggestIndex < 0) return
+
+    const input = inputRef.current
+    if (!input) return
+    const caretIndex = displayedQuery.length
+    input.setSelectionRange(caretIndex, caretIndex)
+  }, [activeSuggestIndex, displayedQuery])
 
   if (!config.visible) return null
 
@@ -509,7 +521,7 @@ const SearchBarView = ({ config, onOpenEngineManager }: SearchBarProps) => {
             placeholder="搜索或输入网址"
             ref={inputRef}
             type="text"
-            value={query}
+            value={displayedQuery}
           />
           {query ? (
             <button
@@ -548,7 +560,6 @@ const SearchBarView = ({ config, onOpenEngineManager }: SearchBarProps) => {
         activeIndex={activeSuggestIndex}
         items={suggestions}
         onFillOnly={handleFillOnly}
-        onHoverIndex={setActiveSuggestIndex}
         onPickAndSearch={(word) => {
           setQuery(word)
           handleSubmit(word)

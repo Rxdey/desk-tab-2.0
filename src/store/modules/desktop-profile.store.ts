@@ -15,6 +15,7 @@ import {
 } from '@/constants/desktop'
 import { assetsRepository } from '@/data/repositories/assets.repository'
 import { desktopRepository } from '@/data/repositories/desktop.repository'
+import { preloadProfileVisuals } from '@/services/profile/profile-visual-preload'
 import { notifyDesktopProfileUpdated } from '@/services/profile/profile-updates'
 import {
   calculateResizeShortcutPlan,
@@ -412,6 +413,30 @@ let hydrateProfilePromise: Promise<boolean> | null = null
 let pendingProfile: DesktopProfile | null = null
 let persistedProfileBaseline: DesktopProfile | null = null
 let persistInFlight: Promise<boolean> | null = null
+const PROFILE_VISUAL_PRELOAD_WINDOW_MS = 48
+
+/**
+ * 在水合占位页仍显示时启动视觉资源读取。
+ * 最多占用极短窗口，未完成任务会继续复用同一缓存供桌面组件读取。
+ */
+const brieflyPreloadProfileVisuals = async (profile: DesktopProfile) => {
+  const preload = preloadProfileVisuals(profile)
+  let timeoutId: ReturnType<typeof setTimeout> | null = null
+
+  try {
+    await Promise.race([
+      preload.ready.catch((error: unknown) => {
+        console.error('水合阶段资源预热失败', error)
+      }),
+      new Promise<void>((resolve) => {
+        timeoutId = setTimeout(resolve, PROFILE_VISUAL_PRELOAD_WINDOW_MS)
+      }),
+    ])
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId)
+    preload.release()
+  }
+}
 
 /** 串行写入最新 Profile，并在数据库已变化时采用仓储层的三方合并结果。 */
 const persistPendingProfile = async (): Promise<boolean> => {
@@ -474,12 +499,14 @@ export const useDesktopProfileStore = create<DesktopProfileStore>((set, get) => 
       if (result.data) {
         const normalizedProfile = normalizePersistedProfile(result.data)
         persistedProfileBaseline = normalizedProfile
+        await brieflyPreloadProfileVisuals(normalizedProfile)
         set({
           profile: normalizedProfile,
           isHydrated: true,
         })
       } else {
         persistedProfileBaseline = null
+        await brieflyPreloadProfileVisuals(get().profile)
         set({ isHydrated: true })
       }
 

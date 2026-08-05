@@ -104,7 +104,7 @@ const App = () => {
       ) : (
         <div
           aria-label="正在加载桌面"
-          className="h-full bg-zinc-950"
+          className="h-full"
           role="status"
         />
       )}
