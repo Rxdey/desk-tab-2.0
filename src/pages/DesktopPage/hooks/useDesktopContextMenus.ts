@@ -4,6 +4,7 @@ import type {
   MouseEvent as ReactMouseEvent,
   SetStateAction,
 } from 'react'
+import { toast } from 'sonner'
 
 import {
   DEFAULT_FOLDER_ICON_BACKGROUND,
@@ -20,7 +21,6 @@ import type {
   DesktopGridConfig,
   DesktopItem,
   DesktopPanel,
-  DesktopPosition,
   DesktopShortcutSizePreset,
 } from '@/types/desktop'
 import { getWidgetManifest } from '@/widgets/registry'
@@ -134,42 +134,25 @@ export const useDesktopContextMenus = ({
     setContextMenu({ x, y, items })
   }, [])
 
-  const canApplySize = useCallback((panel: DesktopPanel, itemId: string, preset: (typeof DESKTOP_SHORTCUT_SIZE_PRESETS)[number]) => {
-    const item = panel.items.find((currentItem) => currentItem.id === itemId)
-    const currentPosition = panel.positions[itemId]
-    if (!currentPosition || (item?.type !== 'shortcut' && item?.type !== 'folder')) return false
-    if (item.type === 'folder' && preset.id === '4x2') return false
-    if (preset.spanX > grid.column || preset.spanY > grid.row) return false
-    const sourcePosition: DesktopPosition = {
-      ...currentPosition,
-      spanX: preset.spanX,
-      spanY: preset.spanY,
-    }
-    return calculateResizeShortcutPlan({
-      panelId: panel.id,
-      grid,
-      positions: panel.positions,
-      sourceId: itemId,
-      sourcePosition,
-      movableItemIds: panel.items
-        .filter((candidate) => candidate.id !== itemId && (candidate.type === 'shortcut' || candidate.type === 'folder'))
-        .map((candidate) => candidate.id),
-    }).success
-  }, [grid])
-
   const createSizeItems = useCallback((panel: DesktopPanel, itemId: string, presets: typeof DESKTOP_SHORTCUT_SIZE_PRESETS): DesktopContextMenuItem[] => {
     const current = panel.positions[itemId]
     return presets.map((preset) => {
       const selected = current?.spanX === preset.spanX && current.spanY === preset.spanY
+      const exceedsGrid = preset.spanX > grid.column || preset.spanY > grid.row
       return {
         key: `shortcut-size-${preset.id}`,
         label: selected ? `${preset.label} 当前` : preset.label,
         icon: selected ? 'i-mdi-check' : 'i-mdi-resize',
-        disabled: selected || !canApplySize(panel, itemId, preset),
-        onSelect: () => resizeDesktopItemInPanel(panel.id, itemId, preset.id),
+        disabled: selected || exceedsGrid,
+        onSelect: () => {
+          const success = resizeDesktopItemInPanel(panel.id, itemId, preset.id)
+          if (!success) {
+            toast.error('当前桌面空间不足，无法调整为该尺寸')
+          }
+        },
       }
     })
-  }, [canApplySize, resizeDesktopItemInPanel])
+  }, [grid.column, grid.row, resizeDesktopItemInPanel])
 
   const canApplyWidgetSize = useCallback(
     (panel: DesktopPanel, itemId: string, size: WidgetSize) => {

@@ -1,6 +1,7 @@
 import { ThemeProvider } from 'next-themes'
 import { useEffect, useRef, useState } from 'react'
 
+import { Toaster } from '@/components/ui/sonner'
 import { DEFAULT_PANEL_ID } from '@/constants/desktop'
 import { desktopRepository } from '@/data/repositories/desktop.repository'
 import { subscribeToDesktopProfileUpdates } from '@/services/profile/profile-updates'
@@ -108,6 +109,7 @@ const App = () => {
           role="status"
         />
       )}
+      <Toaster position="top-center" />
     </ThemeProvider>
   )
 }
