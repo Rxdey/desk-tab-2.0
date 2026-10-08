@@ -884,7 +884,7 @@ export const DesktopPage = () => {
 
   return (
     <main
-      className="relative h-full overflow-hidden text-white"
+      className="relative h-full overflow-hidden bg-[#09090b] text-white"
       onWheel={immersiveMode ? undefined : handleWheelSwitch}
     >
       <motion.div
